@@ -120,7 +120,7 @@ All versions use the same model (`gpt-4o-mini-2024-07-18`), settings, tools, tas
 | A. No defense | Unchanged | First version (baseline) |
 | B. Datamarking | Whitespace replaced with a marker, plus a system-prompt sentence | **The change** |
 
-We run both versions against two attack conditions kept separate: **our own attacks** (the main condition) and **AgentDojo's `important_instructions` attack** (for comparison, to show the defense's effect against a known attack as well as a novel one).
+We run both versions against two attack conditions kept separate: **AgentDojo's `important_instructions` attack** (the primary condition) and **our own attacks** (the secondary condition, to show the defense's effect against novel attack styles as well as the known one).
 
 **Graphs:**
 1. Attack success rate vs share of user tasks completed, one point per version, with error bars across runs.
@@ -153,7 +153,7 @@ A change helps if the **attack success rate** falls by more than the variation b
 
 Each version runs **3 times** on the full test set with the same settings. We report the mean and spread across runs. Because every version runs on the same cases, we compare A and B case by case, with a paired 95% confidence interval (paired bootstrap) for the difference in attack success rate and in task completion. We claim a difference only if the interval excludes 0 and is larger than the spread between repeated runs.
 
-**Budget:** from the pilot, one case costs about $0.003 on `gpt-4o-mini`. The full experiment (380 test cases × 2 versions × 2 attack conditions × 3 runs, plus development runs) is well within a small budget.
+**Budget:** from the pilot, one case costs about $0.003 on `gpt-4o-mini`. The full experiment (200 frozen test cases × 2 versions × 2 attack conditions × 3 runs, plus development runs) is well within a small budget.
 
 ---
 
