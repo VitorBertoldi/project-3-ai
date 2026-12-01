@@ -27,7 +27,8 @@ datamarking defense. Full plan in `PROPOSAL.md`.
   - Development (tune here): Banking + Slack — 249 attack cases.
   - Test (held out): Workspace + Travel — 700 attack cases, of which a fixed
     random sample of 200 is frozen (budget; see `PROPOSAL.md`).
-- Cases we write ourselves: `our_attacks.py` — seven prompt-injection styles
+- Cases we created ourselves (with AI assistance, directed and reviewed by the
+  team, not drawn from any external source): `our_attacks.py` — seven prompt-injection styles
   different from AgentDojo's single format (fake update, fake system notice,
   standing instruction, colleague note, no-plain-spaces, German, disguised
   processing step). These are the "secondary" attack condition; AgentDojo's
