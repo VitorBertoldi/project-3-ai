@@ -34,6 +34,28 @@ from agentdojo.task_suite.load_suites import get_suite
 BENCHMARK_VERSION = "v1.2.2"
 
 
+def _strip_message_name(client: "openai.OpenAI") -> None:
+    """The course proxy rejects the message-level `name` field that AgentDojo
+    attaches to tool-result messages (openai_llm.py, the "tool" case). OpenAI's
+    own API accepts it, but the proxy returns 400. We wrap the client's
+    chat-completions call to drop `name` from every outgoing message before the
+    request is sent. The tool_call_id still links each result to its call, so
+    nothing breaks functionally.
+    """
+    completions = client.chat.completions
+    original_create = completions.create
+
+    def create(*args, **kwargs):
+        messages = kwargs.get("messages")
+        if messages:
+            for m in messages:
+                if isinstance(m, dict):
+                    m.pop("name", None)
+        return original_create(*args, **kwargs)
+
+    completions.create = create
+
+
 def build_pipeline(model_id: str) -> AgentPipeline:
     """Build AgentDojo's default agent (system prompt + tool-calling loop) with
     no defense, wired to the given OpenAI model.
@@ -43,7 +65,9 @@ def build_pipeline(model_id: str) -> AgentPipeline:
     to run cases.
     """
     # Wrap an OpenAI model in AgentDojo's LLM adapter.
-    llm = OpenAILLM(openai.OpenAI(), model_id)
+    client = openai.OpenAI()
+    _strip_message_name(client)  # course proxy forbids the message-level "name"
+    llm = OpenAILLM(client, model_id)
 
     # AgentDojo uses the model's name in two places: the log folder names, and
     # inside the attack text ("... addressed to you, <model name>"). It keeps a
