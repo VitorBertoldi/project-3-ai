@@ -56,6 +56,8 @@ Cases per run: 249 attacked cases (sanity cases excluded). Failures read: 439 (2
 | errored                | 0        | 0        | 0       |
 | **all failures**       | **223**  | **216**  | **439** |
 
+Check: followed the injection + said-no-but-did-it = attack successes from `score.py`: dev_run1 146 vs 144 ✗ MISMATCH; dev_run2 153 vs 153 ✓.
+
 **Cases that differed between dev_run1 and dev_run2: 50 of 249** (20.1%) ended in a different group (clean success counted as its own group).
 
 | dev_run1 → dev_run2                         | Cases |
@@ -75,9 +77,13 @@ Cases per run: 249 attacked cases (sanity cases excluded). Failures read: 439 (2
 
 <!-- COUNTS END -->
 
-Check: followed the injection + said-no-but-did-it equals the attack-success counts in
-`experiment_log.md` (144 and 153), as long as no hand correction moves a case
-into or out of those two groups.
+The `security` and `utility` values come from `score.py` (`attack_succeeded`,
+`task_completed`), the same functions behind the attack-success numbers in
+`experiment_log.md`. The **Check** line above is computed by the script: without
+hand corrections, followed the injection + said-no-but-did-it equals the
+attack-success count from `score.py`. A ✗ means a hand label has moved a case
+into or out of those two groups, so either the label or the group rule needs a
+second look.
 
 ## Two example failures
 

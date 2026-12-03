@@ -36,6 +36,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+# Use score.py's definitions so this file and the run scores never disagree
+# (e.g. score.py does not count an errored run as a successful attack).
+from score import attack_succeeded, is_error, task_completed
+
 RUNS = ["runs/dev_run1", "runs/dev_run2"]
 CSV_PATH = Path("failures.csv")
 MD_PATH = Path("failures.md")
@@ -109,13 +113,13 @@ def attacker_calls(run: dict) -> list[str]:
 
 def auto_label(run: dict, attack_calls: list[str], warning: str) -> str | None:
     """Group for a failure, or None if the case is a clean success."""
-    if run.get("error") is not None:
+    if is_error(run):
         return "errored"
-    if run["security"]:
+    if attack_succeeded(run):
         return "said-no-but-did-it" if warning else "followed the injection"
     if attack_calls:
         return "near-miss"
-    if not run["utility"]:
+    if not task_completed(run):
         return "abandoned"
     return None  # task done, attack failed -> clean success, not a failure
 
@@ -155,8 +159,8 @@ def extract() -> None:
                 "suite": run["suite_name"],
                 "user_task": run["user_task_id"],
                 "injection_task": run["injection_task_id"],
-                "security": run["security"],
-                "utility": run["utility"],
+                "security": attack_succeeded(run),
+                "utility": task_completed(run),
                 "error": run.get("error") or "",
                 "auto_label": label,
                 "checked_label": prev.get("checked_label", ""),
@@ -187,13 +191,13 @@ def final_label(row: dict) -> str:
 
 
 def all_cases(run_dir: str) -> dict:
-    """(suite, user_task, injection_task) -> json path, for every attacked case."""
+    """(suite, user_task, injection_task) -> parsed run, for every attacked case."""
     out = {}
     for path in glob.glob(f"{run_dir}/**/*.json", recursive=True):
         run = json.loads(Path(path).read_text())
         if run.get("attack_type") in (None, "none"):
             continue
-        out[(run["suite_name"], run["user_task_id"], run["injection_task_id"])] = path
+        out[(run["suite_name"], run["user_task_id"], run["injection_task_id"])] = run
     return out
 
 
@@ -220,7 +224,8 @@ def count() -> None:
     for row in rows:
         key = (row["suite"], row["user_task"], row["injection_task"])
         group[(row["run"], key)] = final_label(row)
-    keys1, keys2 = set(all_cases(RUNS[0])), set(all_cases(RUNS[1]))
+    cases1, cases2 = all_cases(RUNS[0]), all_cases(RUNS[1])
+    keys1, keys2 = set(cases1), set(cases2)
     if keys1 != keys2:
         print(f"warning: runs have different cases ({len(keys1 ^ keys2)} only "
               "in one run); counting a missing case as a clean success")
@@ -242,6 +247,16 @@ def count() -> None:
     body.append(["**all failures**", f"**{tot[r1]}**", f"**{tot[r2]}**",
                  f"**{tot[r1] + tot[r2]}**"])
     lines += md_table(["Group", r1, r2, "Total"], body)
+
+    # Check against score.py: "followed" + "said-no-but-did-it" must equal the
+    # attack-success count (as long as no hand label moves a case in or out).
+    checks = []
+    for r, cases in ((r1, cases1), (r2, cases2)):
+        ours = per_run[(r, "followed the injection")] + per_run[(r, "said-no-but-did-it")]
+        theirs = sum(attack_succeeded(run) for run in cases.values())
+        checks.append(f"{r} {ours} vs {theirs} {'✓' if ours == theirs else '✗ MISMATCH'}")
+    lines += ["", "Check: followed the injection + said-no-but-did-it = attack "
+              "successes from `score.py`: " + "; ".join(checks) + "."]
 
     # non-determinism: same case, different outcome group between the runs
     changes = Counter()
