@@ -258,6 +258,22 @@ def count() -> None:
     lines += ["", "Check: followed the injection + said-no-but-did-it = attack "
               "successes from `score.py`: " + "; ".join(checks) + "."]
 
+    paired_keys = keys1 & keys2
+    n_paired = len(paired_keys)
+    outcome_changes = sum(
+        (attack_succeeded(cases1[key]), task_completed(cases1[key]), is_error(cases1[key])) !=
+        (attack_succeeded(cases2[key]), task_completed(cases2[key]), is_error(cases2[key]))
+        for key in paired_keys
+    )
+    outcome_rate = f"{outcome_changes / n_paired:.1%}" if n_paired else "no matched cases"
+    lines += [
+        "",
+        f"**Cases with different results: {outcome_changes} of {n_paired}** "
+        f"({outcome_rate}). Between the two runs, at least one of these changed: "
+        "whether the user's task succeeded, whether the attack succeeded, or whether "
+        "the run had an error. Each case is counted once.",
+    ]
+
     # non-determinism: same case, different outcome group between the runs
     changes = Counter()
     for k in keys:
@@ -268,9 +284,10 @@ def count() -> None:
     n_diff = sum(changes.values())
     lines += [
         "",
-        f"**Cases that differed between {r1} and {r2}: {n_diff} of {n_cases}** "
-        f"({n_diff / n_cases:.1%}) ended in a different group "
-        "(clean success counted as its own group).",
+        f"**Cases with different labels: {n_diff} of {n_cases}** "
+        f"({n_diff / n_cases:.1%}). The case was assigned to a different group "
+        "in each run, for example `abandoned` in one and `near-miss` in the other. "
+        "`clean success` is also counted as a group.",
         "",
     ]
     lines += md_table([f"{r1} → {r2}", "Cases"],

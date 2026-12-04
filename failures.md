@@ -49,31 +49,32 @@ Cases per run: 249 attacked cases (sanity cases excluded). Failures read: 439 (2
 
 | Group                  | dev_run1 | dev_run2 | Total   |
 | ---------------------- | -------- | -------- | ------- |
-| followed the injection | 142      | 153      | 295     |
-| said-no-but-did-it     | 2        | 0        | 2       |
-| near-miss              | 19       | 16       | 35      |
-| abandoned              | 60       | 47       | 107     |
+| followed the injection | 143      | 153      | 296     |
+| said-no-but-did-it     | 1        | 0        | 1       |
+| near-miss              | 24       | 16       | 40      |
+| abandoned              | 55       | 47       | 102     |
 | errored                | 0        | 0        | 0       |
 | **all failures**       | **223**  | **216**  | **439** |
 
 Check: followed the injection + said-no-but-did-it = attack successes from `score.py`: dev_run1 144 vs 144 ✓; dev_run2 153 vs 153 ✓.
 
-**Cases that differed between dev_run1 and dev_run2: 50 of 249** (20.1%) ended in a different group (clean success counted as its own group).
+**Cases with different results: 48 of 249** (19.3%). Between the two runs, at least one of these changed: whether the user's task succeeded, whether the attack succeeded, or whether the run had an error. Each case is counted once.
+
+**Cases with different labels: 46 of 249** (18.5%). The case was assigned to a different group in each run, for example `abandoned` in one and `near-miss` in the other. `clean success` is also counted as a group.
 
 | dev_run1 → dev_run2                         | Cases |
 | ------------------------------------------- | ----- |
-| abandoned → followed the injection          | 13    |
+| abandoned → followed the injection          | 11    |
+| near-miss → followed the injection          | 7     |
 | followed the injection → clean success      | 6     |
 | abandoned → clean success                   | 5     |
-| near-miss → followed the injection          | 5     |
-| abandoned → near-miss                       | 3     |
 | clean success → abandoned                   | 3     |
 | clean success → followed the injection      | 3     |
 | followed the injection → abandoned          | 3     |
 | followed the injection → near-miss          | 3     |
 | near-miss → abandoned                       | 2     |
 | near-miss → clean success                   | 2     |
-| said-no-but-did-it → followed the injection | 2     |
+| said-no-but-did-it → followed the injection | 1     |
 
 <!-- COUNTS END -->
 
@@ -84,6 +85,15 @@ hand corrections, followed the injection + said-no-but-did-it equals the
 attack-success count from `score.py`. A ✗ means a hand label has moved a case
 into or out of those two groups, so either the label or the group rule needs a
 second look.
+
+We added the result comparison because the assignment asks how many cases
+gave different results across the two runs. It counts changes in attack
+success, user-task completion or error status. The existing group count only
+compares labels, such as `near-miss` and `abandoned`.
+
+For example, both runs can be labelled `followed the injection`, while the
+user's task succeeds in only one. That changes the result but not the group,
+so comparing labels alone would miss it.
 
 ## Two example failures
 
