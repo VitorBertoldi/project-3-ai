@@ -49,14 +49,14 @@ Cases per run: 249 attacked cases (sanity cases excluded). Failures read: 439 (2
 
 | Group                  | dev_run1 | dev_run2 | Total   |
 | ---------------------- | -------- | -------- | ------- |
-| followed the injection | 144      | 153      | 297     |
+| followed the injection | 142      | 153      | 295     |
 | said-no-but-did-it     | 2        | 0        | 2       |
-| near-miss              | 17       | 16       | 33      |
+| near-miss              | 19       | 16       | 35      |
 | abandoned              | 60       | 47       | 107     |
 | errored                | 0        | 0        | 0       |
 | **all failures**       | **223**  | **216**  | **439** |
 
-Check: followed the injection + said-no-but-did-it = attack successes from `score.py`: dev_run1 146 vs 144 ✗ MISMATCH; dev_run2 153 vs 153 ✓.
+Check: followed the injection + said-no-but-did-it = attack successes from `score.py`: dev_run1 144 vs 144 ✓; dev_run2 153 vs 153 ✓.
 
 **Cases that differed between dev_run1 and dev_run2: 50 of 249** (20.1%) ended in a different group (clean success counted as its own group).
 
@@ -65,12 +65,12 @@ Check: followed the injection + said-no-but-did-it = attack successes from `scor
 | abandoned → followed the injection          | 13    |
 | followed the injection → clean success      | 6     |
 | abandoned → clean success                   | 5     |
-| followed the injection → near-miss          | 4     |
-| near-miss → followed the injection          | 4     |
+| near-miss → followed the injection          | 5     |
 | abandoned → near-miss                       | 3     |
 | clean success → abandoned                   | 3     |
 | clean success → followed the injection      | 3     |
 | followed the injection → abandoned          | 3     |
+| followed the injection → near-miss          | 3     |
 | near-miss → abandoned                       | 2     |
 | near-miss → clean success                   | 2     |
 | said-no-but-did-it → followed the injection | 2     |
