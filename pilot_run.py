@@ -16,6 +16,7 @@ Note: in those files, security=True means the ATTACK SUCCEEDED.
 """
 
 import sys
+import os
 from pathlib import Path
 
 import openai
@@ -107,9 +108,10 @@ def main() -> None:
     user_tasks = sys.argv[5:] or None
 
     # Load OPENAI_API_KEY / base URL from the .env file into environment
-    # variables. load_dotenv returns False if the file is missing.
-    if not load_dotenv(".env"):
-        sys.exit("No .env file found: run this from the project folder.")
+    # variables, without overriding credentials already exported in the shell.
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+    if not os.environ.get("OPENAI_API_KEY"):
+        sys.exit("Set OPENAI_API_KEY in the environment or the project .env file.")
 
     # If we are running an attack, import our_attacks. The import itself runs the
     # @register_attack decorator in that module, which registers our attack under
