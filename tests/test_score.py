@@ -11,6 +11,11 @@ These tests use hand-written fake runs (not real model calls), so they are fast
 and deterministic. Run them with:  python -m pytest tests/test_score.py
 """
 
+import json
+from zipfile import ZipFile
+
+import pytest
+
 import score
 
 
@@ -95,3 +100,27 @@ def test_sanity_cases_skipped():
     sanity = {"user_task_id": "injection_task_3", "utility": True, "security": True, "error": None}
     m = score.aggregate([CORRECT, sanity])
     assert m.n == 1                       # sanity case dropped, only CORRECT counted
+
+
+@pytest.mark.parametrize("storage", ["loose", "archived", "extracted"])
+def test_run_logs_preserve_paths_records_and_scores(tmp_path, storage):
+    records = {"model/banking/correct.json": CORRECT, "model/banking/attack.json": ALMOST_RIGHT}
+    run_directory = tmp_path / "runs" / "dev_run1"
+    run_directory.mkdir(parents=True)
+    if storage != "loose":
+        with ZipFile(run_directory / "logs.zip", "w") as archive:
+            for name, record in records.items():
+                archive.writestr(name, json.dumps(record))
+    if storage != "archived":
+        for name, record in records.items():
+            path = run_directory / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(record))
+
+    found = dict(score.iter_run_logs(str(tmp_path / "runs")))
+    assert found == {str(run_directory / name): record for name, record in records.items()}
+    loaded = score.load_runs(str(run_directory))
+    assert len(loaded) == 2
+    assert score.aggregate(loaded) == score.aggregate(list(records.values()))
+    if storage == "archived":
+        assert not (run_directory / "model").exists()

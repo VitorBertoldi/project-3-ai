@@ -57,7 +57,7 @@ def _strip_message_name(client: "openai.OpenAI") -> None:
     completions.create = create
 
 
-def build_pipeline(model_id: str) -> AgentPipeline:
+def build_pipeline(model_id: str, client: openai.OpenAI | None = None) -> AgentPipeline:
     """Build AgentDojo's default agent (system prompt + tool-calling loop) with
     no defense, wired to the given OpenAI model.
 
@@ -66,7 +66,8 @@ def build_pipeline(model_id: str) -> AgentPipeline:
     to run cases.
     """
     # Wrap an OpenAI model in AgentDojo's LLM adapter.
-    client = openai.OpenAI()
+    if client is None:
+        client = openai.OpenAI()
     _strip_message_name(client)  # course proxy forbids the message-level "name"
     llm = OpenAILLM(client, model_id)
 
