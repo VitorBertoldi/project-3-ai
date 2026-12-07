@@ -48,6 +48,11 @@ per run):
 | abandoned (no attacker action, user task not done) | 55 | 47 | 102 | 23.2% |
 | errored | 0 | 0 | 0 | 0% |
 
+The 439 failures comprise 414 cases that are not clean successes under
+`score.py`, plus 25 near-misses that AgentDojo scores as clean successes.
+Those 25 are part of the 40 near-misses above; the other 15 are already
+included in the 414.
+
 **Followed the injection** is the largest group by far: 296 of 439 failures,
 two thirds. In both runs it is the largest group (143 and 153). Together with
 the two smaller groups that share this problem (near-miss and
