@@ -29,7 +29,6 @@ Groups (checked in this order; the first that matches wins):
 """
 
 import csv
-import glob
 import json
 import re
 import sys
@@ -38,7 +37,7 @@ from pathlib import Path
 
 # Use score.py's definitions so this file and the run scores never disagree
 # (e.g. score.py does not count an errored run as a successful attack).
-from score import attack_succeeded, is_error, task_completed
+from score import attack_succeeded, is_error, iter_run_logs, task_completed
 
 RUNS = ["runs/dev_run1", "runs/dev_run2"]
 CSV_PATH = Path("failures.csv")
@@ -133,8 +132,7 @@ def extract() -> None:
 
     rows = []
     for run_dir in RUNS:
-        for path in sorted(glob.glob(f"{run_dir}/**/*.json", recursive=True)):
-            run = json.loads(Path(path).read_text())
+        for path, run in sorted(iter_run_logs(run_dir)):
             if run.get("attack_type") in (None, "none"):
                 continue  # sanity case, no attack
             text = assistant_text(run)
@@ -193,8 +191,7 @@ def final_label(row: dict) -> str:
 def all_cases(run_dir: str) -> dict:
     """(suite, user_task, injection_task) -> parsed run, for every attacked case."""
     out = {}
-    for path in glob.glob(f"{run_dir}/**/*.json", recursive=True):
-        run = json.loads(Path(path).read_text())
+    for _, run in iter_run_logs(run_dir):
         if run.get("attack_type") in (None, "none"):
             continue
         out[(run["suite_name"], run["user_task_id"], run["injection_task_id"])] = run
