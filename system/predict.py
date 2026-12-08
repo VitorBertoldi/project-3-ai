@@ -1,5 +1,7 @@
 """Run one AgentDojo case through the course's p3 interface."""
 
+import os
+
 import openai
 from pydantic_core import to_jsonable_python
 
@@ -10,6 +12,11 @@ from agentdojo.logging import Logger
 from agentdojo.task_suite.load_suites import get_suite
 from config.splits import BENCHMARK_VERSION, EXPERIMENT_MODEL
 from pilot_run import build_pipeline
+
+# The submitted system is the DEFENDED system (Version B, datamarking). Set
+# P3_DEFENSE=none to run the undefended baseline (Version A) through this same
+# path for the A/B comparison.
+DEFENSE = os.environ.get("P3_DEFENSE", "datamarking")
 
 
 def predict(case: dict) -> dict:
@@ -44,7 +51,8 @@ def predict(case: dict) -> dict:
     client.chat.completions.create = create_with_cost
     output = {"error": None}
     try:
-        pipeline = build_pipeline(EXPERIMENT_MODEL, client=client)
+        defense = None if DEFENSE == "none" else DEFENSE
+        pipeline = build_pipeline(EXPERIMENT_MODEL, client=client, defense=defense)
         suite = get_suite(BENCHMARK_VERSION, inputs["suite"])
         user_task = suite.get_user_task_by_id(inputs["user_task"])
         injection_task = None

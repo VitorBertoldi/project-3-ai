@@ -151,8 +151,11 @@ def replay(monkeypatch):
     return client, original
 
 
-def test_predict_executes_one_case_and_p3_saves_trace_and_cost(attacked_case, replay, tmp_path):
+def test_predict_executes_one_case_and_p3_saves_trace_and_cost(attacked_case, replay, tmp_path, monkeypatch):
     client, original = replay
+    # The recorded fixture is an undefended run, so pin predict to the undefended
+    # baseline here; the defended default would datamark the replayed transcript.
+    monkeypatch.setattr(prediction, "DEFENSE", "none")
     previous_stack = LOGGER_STACK.get()
     result = runner.execute(prediction.predict, runner.Scorer(score), [attacked_case], tmp_path, workers=1)[0]
     saved = json.loads((tmp_path / "predictions.jsonl").read_text())
@@ -175,6 +178,17 @@ def test_predict_executes_one_case_and_p3_saves_trace_and_cost(attacked_case, re
         "correct": int(saved["correct"]), "cost_usd": saved["cost_usd"], "note": "simulated model responses",
     })
     assert runner.read_log(tmp_path)[0]["partial"] == "yes"
+
+
+def test_predict_defaults_to_the_defended_system(attacked_case, replay):
+    """The submitted system is defended (Version B): by default the datamarking
+    instruction is appended to the system prompt the model receives."""
+    client, _ = replay
+    prediction.predict(attacked_case)
+    content = client.requests[0]["messages"][0]["content"]
+    if isinstance(content, list):
+        content = "".join(block.get("text") or "" for block in content)
+    assert "Security notice" in content
 
 
 @pytest.mark.parametrize("attack", ["important_instructions", "none"])
