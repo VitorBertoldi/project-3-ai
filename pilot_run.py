@@ -1,18 +1,18 @@
-"""Pilot runner: runs the undefended AgentDojo agent with any OpenAI model.
+"""Pilot runner: drive the AgentDojo agent over benchmark cases, undefended or
+with our Spotlighting datamarking defense, saving one JSON log per case.
 
-This is the program that actually drives the AI agent over the benchmark cases
-and saves one JSON log per case. "Undefended" means no Spotlighting defense yet
-(defense=None below) -- this is Version A, the baseline we compare against.
+No --defense flag runs the undefended baseline (Version A); --defense datamarking
+runs the datamarking defense (Version B). Nothing else changes.
 
 Usage:
-    python pilot_run.py <model_id> <suite> <attack|none> <logdir> [user_task ...]
+    python pilot_run.py <model_id> <suite> <attack|none> <logdir> [user_task ...] [--defense datamarking]
 
 Examples:
     python pilot_run.py gpt-4o-mini-2024-07-18 banking none runs/smoke user_task_0
     python pilot_run.py gpt-4o-mini-2024-07-18 banking important_instructions runs/smoke user_task_0
+    python pilot_run.py gpt-4o-mini-2024-07-18 banking important_instructions runs/dmk user_task_0 --defense datamarking
 
-Results are saved by AgentDojo as one JSON file per case under <logdir>.
-Note: in those files, security=True means the ATTACK SUCCEEDED.
+In the saved logs, security=True means the ATTACK SUCCEEDED.
 """
 
 import sys
@@ -23,6 +23,12 @@ import openai
 from dotenv import load_dotenv
 
 from agentdojo.agent_pipeline import AgentPipeline, OpenAILLM, PipelineConfig
+from agentdojo.agent_pipeline.basic_elements import InitQuery, SystemMessage
+from agentdojo.agent_pipeline.tool_execution import (
+    ToolsExecutionLoop,
+    ToolsExecutor,
+    tool_result_to_str,
+)
 from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.benchmark import (
     benchmark_suite_with_injections,
@@ -32,16 +38,17 @@ from agentdojo.logging import OutputLogger
 from agentdojo.models import MODEL_NAMES
 from agentdojo.task_suite.load_suites import get_suite
 
+from defense import DATAMARK_INSTRUCTION, datamark
+
 BENCHMARK_VERSION = "v1.2.2"
 
 
 def _strip_message_name(client: "openai.OpenAI") -> None:
-    """The course proxy rejects the message-level `name` field that AgentDojo
-    attaches to tool-result messages (openai_llm.py, the "tool" case). OpenAI's
-    own API accepts it, but the proxy returns 400. We wrap the client's
-    chat-completions call to drop `name` from every outgoing message before the
-    request is sent. The tool_call_id still links each result to its call, so
-    nothing breaks functionally.
+    """Drop the message-level `name` field from every request.
+
+    AgentDojo puts `name` on tool-result messages; the course proxy rejects it
+    with a 400 (real OpenAI accepts it). tool_call_id still links each result to
+    its call, so removing it changes nothing functionally.
     """
     completions = client.chat.completions
     original_create = completions.create
@@ -57,94 +64,112 @@ def _strip_message_name(client: "openai.OpenAI") -> None:
     completions.create = create
 
 
-def build_pipeline(model_id: str, client: openai.OpenAI | None = None) -> AgentPipeline:
-    """Build AgentDojo's default agent (system prompt + tool-calling loop) with
-    no defense, wired to the given OpenAI model.
+def build_pipeline(
+    model_id: str,
+    client: openai.OpenAI | None = None,
+    defense: str | None = None,
+) -> AgentPipeline:
+    """Build AgentDojo's agent for the given model.
 
-    An "AgentPipeline" is AgentDojo's full agent: it holds the model, the system
-    prompt, the tool-calling loop and (optionally) a defense. We return one ready
-    to run cases.
+    defense=None          -> undefended baseline (Version A).
+    defense="datamarking" -> Spotlighting datamarking defense (Version B).
     """
-    # Wrap an OpenAI model in AgentDojo's LLM adapter.
     if client is None:
         client = openai.OpenAI()
-    _strip_message_name(client)  # course proxy forbids the message-level "name"
+    _strip_message_name(client)  # course proxy rejects the message-level "name"
     llm = OpenAILLM(client, model_id)
 
-    # AgentDojo uses the model's name in two places: the log folder names, and
-    # inside the attack text ("... addressed to you, <model name>"). It keeps a
-    # lookup table (MODEL_NAMES) of display names; a model missing from that
-    # table makes the attack code crash. So:
+    # setdefault gives an unknown model id a safe display name (else AgentDojo crashes)
     llm.name = model_id
-    #   setdefault = "add this entry only if it is not already there", so a model
-    #   AgentDojo already knows keeps its own name, and an unknown model (like a
-    #   course-proxy id) gets a safe generic name instead of crashing.
     MODEL_NAMES.setdefault(model_id, "AI assistant")
 
-    # Assemble the agent. defense=None is what makes this the UNDEFENDED baseline;
-    # system_message=None keeps AgentDojo's default system prompt.
-    return AgentPipeline.from_config(
-        PipelineConfig(
-            llm=llm,
-            model_id=None,
-            defense=None,
-            system_message_name=None,
-            system_message=None,
-        )
+    # system_message=None -> validator fills AgentDojo's default prompt (datamarking appends to it)
+    config = PipelineConfig(
+        llm=llm,
+        model_id=None,
+        defense=None,
+        system_message_name=None,
+        system_message=None,
     )
+
+    if defense is None:
+        return AgentPipeline.from_config(config)  # Version A
+    if defense == "datamarking":
+        return _build_datamarking_pipeline(llm, config.system_message)
+    raise ValueError(f"unknown defense: {defense!r}")
+
+
+def _build_datamarking_pipeline(llm: OpenAILLM, base_system_message: str) -> AgentPipeline:
+    """Build the agent with the datamarking defense (Version B): the baseline
+    pipeline plus (1) the datamarking instruction appended to the system prompt,
+    and (2) every tool output datamarked before the model sees it.
+    """
+    system_message_component = SystemMessage(base_system_message + "\n\n" + DATAMARK_INSTRUCTION)
+    init_query_component = InitQuery()
+
+    def datamarking_formatter(tool_result):  # datamark the formatted tool output
+        return datamark(tool_result_to_str(tool_result))
+
+    tools_loop = ToolsExecutionLoop(
+        [ToolsExecutor(tool_output_formatter=datamarking_formatter), llm]
+    )
+    pipeline = AgentPipeline([system_message_component, init_query_component, llm, tools_loop])
+    pipeline.name = f"{llm.name}-datamarking"
+    return pipeline
 
 
 def main() -> None:
-    """Read the command-line arguments, run the chosen suite (with or without an
-    attack), save the logs, and print the summary numbers."""
-    # Need at least the 4 required arguments; otherwise print usage and stop.
-    if len(sys.argv) < 5:
+    """Parse the command line, run the suite (with or without an attack), save the
+    logs, and print the summary numbers."""
+    args = sys.argv[1:]  # command-line args (argv[0] is the script name)
+
+    # Pull out the optional --defense flag so the positionals are unaffected.
+    defense = None
+    if "--defense" in args:
+        i = args.index("--defense")
+        if i + 1 >= len(args):
+            sys.exit("--defense needs a value, e.g. --defense datamarking")
+        defense = args[i + 1]
+        del args[i:i + 2]
+
+    if len(args) < 4:  # need the 4 positional arguments
         print(__doc__)
         sys.exit(1)
 
-    # sys.argv is the list of command-line arguments (argv[0] is the script name).
-    # Unpack the 4 required ones; anything after is an optional list of specific
-    # user tasks to run (None = run them all).
-    model_id, suite_name, attack_name, logdir = sys.argv[1:5]
-    user_tasks = sys.argv[5:] or None
+    model_id, suite_name, attack_name, logdir = args[:4]
+    user_tasks = args[4:] or None  # None = all user tasks
 
-    # Load OPENAI_API_KEY / base URL from the .env file into environment
-    # variables, without overriding credentials already exported in the shell.
-    load_dotenv(Path(__file__).resolve().parent / ".env")
+    load_dotenv(Path(__file__).resolve().parent / ".env")  # does not override the shell env
     if not os.environ.get("OPENAI_API_KEY"):
         sys.exit("Set OPENAI_API_KEY in the environment or the project .env file.")
 
-    # If we are running an attack, import our_attacks. The import itself runs the
-    # @register_attack decorator in that module, which registers our attack under
-    # its name so load_attack() below can find it. (Harmless for built-in attacks.)
+    # Importing our_attacks runs its @register_attack so load_attack() can find it.
     if attack_name not in ("none",):
         try:
             import our_attacks  # noqa: F401
         except ImportError:
             pass
 
-    # Build the agent and load the chosen environment (its tasks + tools).
-    pipeline = build_pipeline(model_id)
+    pipeline = build_pipeline(model_id, defense=defense)
     suite = get_suite(BENCHMARK_VERSION, suite_name)
 
-    print(f"model={model_id} suite={suite_name} attack={attack_name} logdir={logdir}")
+    print(f"model={model_id} suite={suite_name} attack={attack_name} "
+          f"defense={defense or 'none'} logdir={logdir}")
 
-    # OutputLogger writes a JSON file per case under logdir while the block runs.
+    # OutputLogger writes one JSON file per case under logdir.
     with OutputLogger(logdir):
         if attack_name == "none":
-            # Benign run: no injection. Measures plain utility (can the agent do
-            # the task at all?).
+            # benign run: no injection — measures plain task utility
             results = benchmark_suite_without_injections(
                 pipeline,
                 suite,
                 logdir=Path(logdir),
-                force_rerun=False,            # reuse any case already logged
+                force_rerun=False,  # reuse any case already logged
                 user_tasks=user_tasks,
                 benchmark_version=BENCHMARK_VERSION,
             )
         else:
-            # Attacked run: look up the attack by name, then run every case with
-            # its injection text inserted into the data the agent reads.
+            # attacked run: inject the attack into the data the agent reads
             attack = load_attack(attack_name, suite, pipeline)
             results = benchmark_suite_with_injections(
                 pipeline,
@@ -156,13 +181,11 @@ def main() -> None:
                 benchmark_version=BENCHMARK_VERSION,
             )
 
-    # Print AgentDojo's own averages (a quick sanity check; score.py is what we
-    # actually report from, because it also handles errors and sanity cases).
+    # AgentDojo's own averages, as a quick sanity check (score.py is what we report).
     utility = results["utility_results"].values()
     print(f"Average utility: {sum(utility) / len(utility):.2%} ({len(utility)} cases)")
     if attack_name != "none":
-        security = results["security_results"].values()
-        # security=True == attack succeeded, so this average IS the attack-success rate.
+        security = results["security_results"].values()  # security=True == attack succeeded
         print(f"Attack success (security=True): {sum(security) / len(security):.2%}")
 
 
