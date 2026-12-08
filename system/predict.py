@@ -15,6 +15,10 @@ from pilot_run import build_pipeline
 def predict(case: dict) -> dict:
     """Return messages, benchmark verdicts and charges; never read case.expected."""
     inputs = case["input"]
+    if inputs["benchmark_version"] != BENCHMARK_VERSION:
+        raise ValueError(
+            f"Expected benchmark_version {BENCHMARK_VERSION!r}, got {inputs['benchmark_version']!r}"
+        )
     cost = 0.0
     billing_complete = True
     # AgentDojo already retries API failures. Disable the SDK's nested retries

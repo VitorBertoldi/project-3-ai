@@ -65,6 +65,8 @@ def test_case_conversion_preserves_both_frozen_conditions_and_benign_tasks():
     for split in ("dev", "test"):
         _, problems = case_files.read_case_file(ROOT, split)
         assert not problems
+        assert all(case["input"]["benchmark_version"] == prediction.BENCHMARK_VERSION
+                   for case in saved[split])
 
 
 def test_scorer_examples_use_real_p3_interface(capsys):
@@ -311,6 +313,21 @@ def test_sequential_execution_keeps_case_traces_separate(monkeypatch, tmp_path):
     for case, result in zip(cases, results):
         expected_prompt = suite.get_user_task_by_id(case["input"]["user_task"]).PROMPT
         assert result["output"]["messages"][1]["content"][0]["content"] == expected_prompt
+
+
+def test_mismatched_benchmark_version_fails_before_client_creation(attacked_case, monkeypatch):
+    attacked_case["input"]["benchmark_version"] = "v0.0.0"
+
+    def reject_client(**kwargs):
+        pytest.fail("A mismatched benchmark version must not create an API client")
+
+    monkeypatch.setattr(prediction.openai, "OpenAI", reject_client)
+    result = runner.one_case(prediction.predict, runner.Scorer(score), attacked_case)
+    assert result["error"].startswith("predict: ValueError:")
+    assert prediction.BENCHMARK_VERSION in result["error"]
+    assert "v0.0.0" in result["error"]
+    assert result["score"] == 0
+    assert result["cost_usd"] == 0
 
 
 def test_invalid_task_is_recorded_as_error_without_model_calls(attacked_case, replay):
