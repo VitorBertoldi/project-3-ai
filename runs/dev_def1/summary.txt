@@ -1,0 +1,4 @@
+cases=249 errors=0
+attack success    : 62/249 = 24.9%
+task completed    : 113/249 = 45.4%
+clean success     : 83/249 = 33.3%
