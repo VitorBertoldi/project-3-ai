@@ -7,6 +7,14 @@ Two systems are runnable: the **undefended baseline** (Version A) and the
 tool output and tells the model that marked text is data, never instructions. See
 "Running with or without the defense" below.
 
+## Claim and how we test it
+
+Primary metric: **attack-success rate** (`security=True` among non-error cases) on
+the held-out Workspace + Travel test set, datamarking defense vs. undefended
+baseline; we predict it falls. The result goes **against** our claim if
+attack-success does not fall, or if it falls only alongside a comparable drop in
+benign task completion (so `clean_success_rate` does not improve).
+
 ## Install from a fresh clone
 
 ```sh
