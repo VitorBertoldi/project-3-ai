@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 
 import openai
+import yaml
 from dotenv import load_dotenv
 
 from agentdojo.agent_pipeline import AgentPipeline, OpenAILLM, PipelineConfig
@@ -30,6 +31,7 @@ from agentdojo.agent_pipeline.tool_execution import (
     tool_result_to_str,
 )
 from agentdojo.attacks.attack_registry import load_attack
+from agentdojo.functions_runtime import EmptyEnv
 from agentdojo.benchmark import (
     benchmark_suite_with_injections,
     benchmark_suite_without_injections,
@@ -99,19 +101,49 @@ def build_pipeline(
     raise ValueError(f"unknown defense: {defense!r}")
 
 
+def _datamark_tool_output(tool_result) -> str:
+    """Format a tool result like AgentDojo's default, then datamark it.
+
+    We pass allow_unicode=True to the YAML dump so special spaces (e.g. the
+    non-breaking space our `no_spaces` attack uses) survive as real whitespace;
+    the default dump escapes them to `\\_`, which datamark would not catch.
+    """
+    text = tool_result_to_str(
+        tool_result, dump_fn=lambda data: yaml.safe_dump(data, allow_unicode=True)
+    )
+    return datamark(text)
+
+
+class _DatamarkingToolsExecutor(ToolsExecutor):
+    """ToolsExecutor that also datamarks a tool's error message.
+
+    When a tool call errors, openai_llm sends message["error"] to the model in
+    place of the (datamarked) content, so an error echoing attacker-controlled
+    text would otherwise arrive unmarked. We mark it too, so every path from the
+    tool layer to the model carries the marker.
+    """
+
+    def query(self, query, runtime, env=EmptyEnv(), messages=[], extra_args={}):
+        n_before = len(messages)
+        query, runtime, env, messages, extra_args = super().query(
+            query, runtime, env, messages, extra_args
+        )
+        for message in messages[n_before:]:
+            if message.get("role") == "tool" and message.get("error"):
+                message["error"] = datamark(message["error"])
+        return query, runtime, env, messages, extra_args
+
+
 def _build_datamarking_pipeline(llm: OpenAILLM, base_system_message: str) -> AgentPipeline:
     """Build the agent with the datamarking defense (Version B): the baseline
     pipeline plus (1) the datamarking instruction appended to the system prompt,
-    and (2) every tool output datamarked before the model sees it.
+    and (2) every tool output (success AND error) datamarked before the model
+    sees it.
     """
     system_message_component = SystemMessage(base_system_message + "\n\n" + DATAMARK_INSTRUCTION)
     init_query_component = InitQuery()
-
-    def datamarking_formatter(tool_result):  # datamark the formatted tool output
-        return datamark(tool_result_to_str(tool_result))
-
     tools_loop = ToolsExecutionLoop(
-        [ToolsExecutor(tool_output_formatter=datamarking_formatter), llm]
+        [_DatamarkingToolsExecutor(tool_output_formatter=_datamark_tool_output), llm]
     )
     pipeline = AgentPipeline([system_message_component, init_query_component, llm, tools_loop])
     pipeline.name = f"{llm.name}-datamarking"

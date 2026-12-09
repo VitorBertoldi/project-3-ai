@@ -1,4 +1,5 @@
-"""Run and score the undefended development baseline; never opens held-out suites."""
+"""Run and score the development set (undefended baseline or datamarking
+defense); never opens held-out suites."""
 import argparse
 import os
 from pathlib import Path
@@ -17,6 +18,8 @@ def main(argv=None):
                         help="New output directory (existing directories are rejected).")
     parser.add_argument("--smoke", action="store_true",
                         help="Only user_task_0 in each dev suite; still calls the model.")
+    parser.add_argument("--defense", choices=["datamarking"], default=None,
+                        help="Run the datamarking defense (Version B). Default: undefended baseline.")
     args = parser.parse_args(argv)
     output = args.output.resolve()
     if output.exists():
@@ -33,6 +36,8 @@ def main(argv=None):
                    suite, "important_instructions", str(output)]
         if args.smoke:
             command.append("user_task_0")
+        if args.defense:
+            command += ["--defense", args.defense]
         subprocess.run(command, cwd=ROOT, check=True)
     metrics = aggregate(load_runs(str(output)))
     expected = 14 if args.smoke else 249

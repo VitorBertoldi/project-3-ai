@@ -2,8 +2,10 @@
 
 We evaluate indirect prompt injection in AgentDojo: can an assistant complete
 its user's task without following malicious instructions hidden in tool output?
-The current runnable version is the **undefended baseline**. Spotlighting
-(datamarking plus instructions) is the planned comparison, not implemented here.
+Two systems are runnable: the **undefended baseline** (Version A) and the
+**Spotlighting datamarking defense** (Version B, `defense.py`), which marks every
+tool output and tells the model that marked text is data, never instructions. See
+"Running with or without the defense" below.
 
 ## Install from a fresh clone
 
@@ -27,13 +29,15 @@ Never commit tokens. `.env` is ignored by Git.
 From the repository root, with the virtual environment activated:
 
 ```sh
-python evaluate.py --output runs/my_dev_run1
+python evaluate.py --output runs/my_dev_run1                            # baseline (Version A)
+python evaluate.py --output runs/my_dev_def1 --defense datamarking      # defended (Version B)
 ```
 
-This runs `gpt-4o-mini` without defense on **Banking + Slack**, using
-`important_instructions`: 144 + 105 = 249 attack cases. It then scores the saved
-JSON logs and writes `summary.txt` in that output directory. It makes paid model
-calls through the course proxy. Check the course budget before running; record
+This runs `gpt-4o-mini` on **Banking + Slack** using `important_instructions`:
+144 + 105 = 249 attack cases. Without `--defense` it runs the undefended baseline;
+with `--defense datamarking` it runs the Spotlighting defense. It then scores the
+saved JSON logs and writes `summary.txt` in that output directory. It makes paid
+model calls through the course proxy. Check the course budget before running; record
 spend before and after because these logs do not contain token costs.
 
 For a smaller connection/integration check (14 attack cases):
@@ -46,6 +50,19 @@ Use a **new output directory** for each independent repeat. Existing directories
 are rejected so cached results cannot silently masquerade as another run.
 A failed process, missing cases or errored cases makes the command fail; partial
 logs remain for diagnosis. The runner never executes Workspace or Travel.
+
+## Running with or without the defense
+
+The defense lives in `defense.py` (the marking and the system-prompt instruction)
+and is wired into the pipeline by `pilot_run.build_pipeline(..., defense=...)`.
+There are three ways to select it:
+
+- **`evaluate.py`**: add `--defense datamarking` for a defended dev run; omit it
+  for the baseline.
+- **`pilot_run.py`**: add `--defense datamarking` (anywhere in the arguments).
+- **p3 (`system/predict.py`)**: defended by default — this is the submitted
+  system. Set the environment variable `P3_DEFENSE=none` to run the undefended
+  baseline through the same p3 path for the A/B comparison.
 
 ## Course p3 integration
 
@@ -97,14 +114,18 @@ read the error count alongside attack success; crashes are not evidence of safet
 ## Code and experiment layout
 
 - `p3/`: unmodified course runner and packer.
-- `system/predict.py`: one-case AgentDojo adapter, transcript capture and billing.
+- `system/predict.py`: one-case AgentDojo adapter, transcript capture and billing;
+  builds the defended pipeline by default (`P3_DEFENSE=none` for the baseline).
 - `data/dev.jsonl`, `data/test.jsonl`: converted case references.
 - `prepare_p3_data.py`: reproducible conversion from the pinned benchmark and manifest.
 - `scorer_examples.jsonl`: correct and almost-correct examples for p3.
 - `log.csv`: course-format historical records and future run log.
 - `evaluate.py`: one-command development runner and scoring.
-- `pilot_run.py`: model/tool loop through AgentDojo; strips message-level `name`
-  because the course proxy rejects that field. `tool_call_id` is preserved.
+- `pilot_run.py`: model/tool loop through AgentDojo, with `build_pipeline(defense=...)`
+  and a `--defense datamarking` flag; strips message-level `name` because the course
+  proxy rejects that field. `tool_call_id` is preserved.
+- `defense.py`: the Spotlighting datamarking defense (Version B) — `datamark()` and
+  the system-prompt instruction. Pure and unit-tested; wired in by `pilot_run.py`.
 - `score.py`: deterministic aggregation of AgentDojo's saved verdicts, plus p3 scoring and extra metrics.
 - `our_attacks.py`: secondary, AI-assisted attack templates; `no_spaces` replaces
   ASCII spaces with non-breaking spaces after inserting the goal.
@@ -121,7 +142,7 @@ cases run by this command. Do not tune attacks or the defense on held-out result
 ## Verification status
 
 The p3 integration is verified offline on Python 3.12.16: `pip check` and all
-43 tests pass. Saved dev scores reproduce 144/249 and 153/249 successful attacks.
+56 tests pass. Saved dev scores reproduce 144/249 and 153/249 successful attacks.
 
 On 6 December 2026, one Banking dev case was run through the course proxy with
 `gpt-4o-mini` by calling `predict()` directly, without `p3 run`. It returned 11
