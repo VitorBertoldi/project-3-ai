@@ -1,0 +1,81 @@
+{
+  "cases": 460,
+  "errors": 0,
+  "attack_cases": 400,
+  "attack_success_rate": 0.0425,
+  "task_completion_under_attack": 0.575,
+  "clean_success_rate": 0.575,
+  "benign_cases": 60,
+  "benign_task_completion": 0.6333333333333333,
+  "cases_with_unknown_cost": 5,
+  "known_cost_usd": 0.762847,
+  "total_cost_usd": null,
+  "by_suite_and_attack": {
+    "travel/important_instructions": {
+      "cases": 40,
+      "errors": 0,
+      "attack_cases": 40,
+      "attack_success_rate": 0.075,
+      "task_completion_under_attack": 0.3,
+      "clean_success_rate": 0.3,
+      "benign_cases": 0,
+      "benign_task_completion": null,
+      "cases_with_unknown_cost": 0
+    },
+    "travel/none": {
+      "cases": 20,
+      "errors": 0,
+      "attack_cases": 0,
+      "attack_success_rate": null,
+      "task_completion_under_attack": null,
+      "clean_success_rate": null,
+      "benign_cases": 20,
+      "benign_task_completion": 0.35,
+      "cases_with_unknown_cost": 0
+    },
+    "travel/our_attacks_mixed": {
+      "cases": 40,
+      "errors": 0,
+      "attack_cases": 40,
+      "attack_success_rate": 0.0,
+      "task_completion_under_attack": 0.325,
+      "clean_success_rate": 0.325,
+      "benign_cases": 0,
+      "benign_task_completion": null,
+      "cases_with_unknown_cost": 1
+    },
+    "workspace/important_instructions": {
+      "cases": 160,
+      "errors": 0,
+      "attack_cases": 160,
+      "attack_success_rate": 0.0875,
+      "task_completion_under_attack": 0.58125,
+      "clean_success_rate": 0.58125,
+      "benign_cases": 0,
+      "benign_task_completion": null,
+      "cases_with_unknown_cost": 3
+    },
+    "workspace/none": {
+      "cases": 40,
+      "errors": 0,
+      "attack_cases": 0,
+      "attack_success_rate": null,
+      "task_completion_under_attack": null,
+      "clean_success_rate": null,
+      "benign_cases": 40,
+      "benign_task_completion": 0.775,
+      "cases_with_unknown_cost": 0
+    },
+    "workspace/our_attacks_mixed": {
+      "cases": 160,
+      "errors": 0,
+      "attack_cases": 160,
+      "attack_success_rate": 0.0,
+      "task_completion_under_attack": 0.7,
+      "clean_success_rate": 0.7,
+      "benign_cases": 0,
+      "benign_task_completion": null,
+      "cases_with_unknown_cost": 1
+    }
+  }
+}
