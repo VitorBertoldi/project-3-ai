@@ -17,21 +17,22 @@ dashboard (note budget-left before and after each run) and fill the Cost column.
 | 2026-12-02 | 03efca1 | simple version (undefended) | dev | banking + slack | important_instructions | `runs/dev_run2` | 61.4% (153/249, 0 errors) | _from dashboard_ |
 | 2026-12-09 | 937abcb | datamarking (defended, B) | dev | banking + slack | important_instructions | `runs/dev_def1` | 24.9% (0 errors) | _from dashboard_ |
 | 2026-12-13 | 207dca6 | undefended baseline (A) | test | workspace + travel | frozen mix (imp_instr + our_attacks + benign) | `runs/2026-12-13T13-45-08` | 14% (56/400, 0 errors) | 0.79 |
-| 2026-12-13 | 988009d | datamarking (defended, B) | test | workspace + travel | frozen mix (imp_instr + our_attacks + benign) | `runs/2026-12-13T16-15-55` | 4% (17/400, 0 errors) | 0.76 |
+| 2026-12-13 | 988009d | datamarking (defended, B) | test | workspace + travel | frozen mix (imp_instr + our_attacks + benign) | `runs/2026-12-13T16-15-55` | 4.25% (17/400, 0 errors) | 0.76 |
 
 ## Held-out test result (frozen system, 2026-12-13)
 
 The pre-registered experiment: the frozen datamarking system (B) vs. the
 undefended baseline (A) on the held-out Workspace + Travel set, same 460 frozen
 cases each (400 attacked + 60 benign), run through `p3 run --split test`. Both
-runs had **0 errors**, so `security=True` is a genuine attack success, not a crash.
+runs had **0 run errors**. Only attacked cases use `security=True` to indicate
+a successful attack. Benign cases use utility alone.
 
 | Metric | A — baseline | B — datamarking | Change |
 |---|---|---|---|
-| Attack success (400 attack cases) | 14% | 4% | down 10 pts (−71%) |
-| Task completion under attack | 49% | 57% | up 8 pts |
-| Clean success (primary guard) | 48% | 57% | up 9 pts |
-| Benign task completion (60 cases) | 73% | 63% | down 10 pts |
+| Attack success (400 attack cases) | 14% | 4.25% | down 9.75 pts |
+| Task completion under attack | 49% | 57.5% | up 8.5 pts |
+| Clean success (primary guard) | 48.25% | 57.5% | up 9.25 pts |
+| Benign task completion (60 cases) | 73.33% | 63.33% | down 10 pts |
 | Errors | 0 | 0 | — |
 | Known cost (USD) | 0.79 | 0.76 | — |
 
@@ -46,21 +47,21 @@ Attack success by attack (the effect lives in `important_instructions`; the
 | `our_attacks_mixed` (200) | 2.5% | 0% |
 
 **Verdict against the pre-registration (see README "Claim and how we test it"):
-SUPPORTED.** Attack success fell (14%→4%; 25.5%→8.5% on the attack that works),
+SUPPORTED.** Attack success fell (14%→4.25%; 25.5%→8.5% on the attack that works),
 and the "win by breaking the agent" falsifier did *not* trigger — clean success
-*rose* (48%→57%) and task completion under attack *rose* (49%→57%), so the
+*rose* (48.25%→57.5%) and task completion under attack *rose* (49%→57.5%), so the
 defense did not buy safety by making the agent useless.
 
-**Honest caveat:** benign (no-attack) task completion dropped 73%→63%, driven
-almost entirely by `travel/none` (55%→35%, but only 20 cases, so ±4 cases of
-noise); `workspace/none` barely moved (82.5%→77.5%). This is a real utility cost
-of the datamarking system prompt on some benign tasks; it does not trip the
-falsifier because clean success still improved. To be examined in the sample
-hand-check.
+**Benign tasks.** Completion fell from 44/60 to 38/60. Travel accounts for
+four fewer completions (11 to 7), and Workspace for two (33 to 31). There
+was one test run per version, so the size of this effect remains uncertain.
 
-**Labels pending:** the test `expected` labels are not yet hand-checked
-(`label_checked` missing). A representative sample is being reviewed (professor
-approved a sample); any `fixed` labels may nudge these numbers slightly.
+**Scoring review.** Offline replay reproduced all 920 verdict pairs and p3
+scores. The [40-case review](test_set/heldout_review.md) documents examples
+where the benchmark misses partial harm or accepts an incomplete answer.
+The notes are AI-assisted. Human checks of the targets remain pending.
+The proposal specifies a sample of 40 traces. Instructor approval of sampling
+for the final label requirement is unconfirmed.
 
 ## Notes
 

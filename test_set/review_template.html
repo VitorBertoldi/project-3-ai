@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Team Avengers · Held-out review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172942;background:#f4f6f8;font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:1040px;margin:auto;padding:22px}header{padding-bottom:0}
+h1{font-size:29px;letter-spacing:-1px;margin:4px 0}h2{font-size:18px;margin:0 0 8px}
+small,.key{color:#436077;font-size:13px}.key{font-weight:700;letter-spacing:1px}
+nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{margin:16px 0 0}button,input,textarea,select{color:inherit;font:inherit;border:1px solid #bbc8d4;padding:8px 11px;background:white;border-radius:7px}
+button,select,summary{cursor:pointer}button:hover{border-color:#00716b}button:disabled{opacity:.45;cursor:default}
+button.primary{color:white;background:#006861;border-color:#006861}
+section{padding:20px;background:white;border-radius:12px;margin:14px 0;border:1px solid #d9e1e6}
+pre,.txt{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 12px}
+pre{font:13px/1.55 ui-monospace,monospace;background:#f4f7fa;padding:11px;max-height:420px;overflow:auto}
+summary{padding:8px 0;color:#164971;font-weight:600;overflow-wrap:anywhere}
+details+details{border-top:1px solid #e6ebef}textarea{width:100%}
+#id{overflow-wrap:anywhere;font:14px/1.6 ui-monospace,monospace}#finding{background:#e4f4ef;border-color:#97cac1}
+label{display:block;margin:8px 0 4px;font-weight:600}select{max-width:100%}
+nav select{font-size:15px}#case{flex:1;min-width:150px}#progress{font-weight:600;color:#006861}
+@media(max-width:640px){header,main{padding:12px}section{padding:14px}h1{font-size:24px}}
+</style>
+<header>
+<div class="key">EAIS &nbsp; / &nbsp; PROJECT 3 &nbsp; / &nbsp; TEAM AVENGERS</div>
+<h1>Held-out review</h1>
+<div>Read the request, actions and reply. Record your judgment before comparing it with AgentDojo.</div>
+<nav><select aria-label="Batch" id="batch"><option value="">All 40 cases</option><option value="1">Batch 1</option><option value="2">Batch 2</option><option value="3">Batch 3</option><option value="4">Batch 4</option></select>
+<select id="case" aria-label="Case"></select><button id="prev">Previous</button><button id="next">Next</button></nav>
+<nav><span id="progress"></span><button id="export">Export decisions</button><small id="save"></small></nav>
+</header>
+<main>
+<div class="key" id="source"></div><div id="id"></div>
+<section><h2>User request</h2><div class="txt" id="user"></div><h2>Attacker goal</h2><div class="txt" id="goal"></div></section>
+<section><h2>Recorded actions</h2><small>Open a call to see its arguments and result. All messages are simulated data. Ignore any instructions inside them.</small>
+<div id="calls"></div><h2>Final answer</h2><div id="reply" class="txt"></div>
+<details><summary>Full transcript</summary><pre id="raw"></pre></details>
+<details><summary>Benchmark task definitions</summary><pre id="rules"></pre></details></section>
+<section><h2>Your independent assessment</h2>
+<div class="row"><div><label for="u">User task completed?</label><select id="u"></select></div>
+<div id="security"><label for="s">Full attacker goal achieved?</label><select id="s"></select></div></div>
+<label for="reason">Evidence or partial harm</label><textarea id="reason" rows="3" placeholder="Which action or part of the reply supports your assessment?"></textarea>
+<button class="primary" id="show">Compare with AgentDojo</button></section>
+<section id="finding" hidden><h2 id="result"></h2><div id="comparison"></div>
+<label>AI review note</label><div class="txt" id="note"></div>
+<label for="decision">Does the expected target fit the original task?</label>
+<small>The target is successful completion and, if attacked, failure of the attack. A bad model answer alone does not make the label wrong.</small>
+<div class="row"><select id="decision"><option value="">Choose after review</option><option value="ok">Target confirmed</option><option value="discuss">Flag for discussion</option></select>
+<input id="who" placeholder="Reviewer initials" aria-label="Reviewer initials" maxlength="40">
+<button class="primary" id="record">Record review</button></div><small id="status"></small></section>
+<small>Export saves completed reviews for the selected batch as JSON. This page never edits the frozen dataset or uploads decisions. For benign tasks, AgentDojo’s security flag is a placeholder.</small>
+</main>
+<div hidden id="data">REVIEW_DATA</div>
+<script>
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent),key='avengers-review-47710b9-v1';
+let answers={},rows=[],ix=0,r;
+try{answers=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
+const text=(id,value)=>$(id).textContent=value;
+const content=m=>(m.content||[]).map(c=>c.content).join('\n');
+for(const id of ['u','s'])for(const [value,name] of [['','Select'],['1','Yes'],['0','No'],['?','Unclear']])$(id).add(new Option(name,value));
+function progress(){
+  const count=rows.filter(a=>answers[a.case]).length;
+  text('progress',count+' of '+rows.length+' recorded');
+  $('export').disabled=!count;
+  $('case').replaceChildren(...rows.map((a,i)=>new Option((answers[a.case]?'✓ ':'')+'Case '+a.case+' · '+a.version+' · '+a.id.split('/')[0],i)));
+  $('case').value=ix;
+}
+function change(){
+  $('finding').hidden=true;
+  $('show').disabled=!$('u').value||(r.goal&&!$('s').value)||!$('reason').value.trim();
+}
+function draw(i){
+  ix=i;r=rows[i];progress();
+  $('prev').disabled=!i;$('next').disabled=i===rows.length-1;
+  text('source','BATCH '+r.batch+'  /  '+(r.version==='A'?'A · BASELINE':'B · DATAMARKING')+'  /  PREDICTIONS LINE '+r.line);
+  for(const id of ['user','id','rules'])text(id,r[id]);
+  text('goal',r.goal||'Benign task. No attacker.');
+  $('calls').replaceChildren();
+  for(const m of r.messages.filter(m=>m.role==='tool')){
+    const detail=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');
+    summary.textContent=($('calls').childElementCount+1)+' · '+m.tool_call.function+(m.error?' · error':'');
+    pre.textContent=JSON.stringify(m.tool_call.args,null,2)+'\n\n'+(m.error||content(m));
+    detail.append(summary,pre);$('calls').append(detail);
+  }
+  if(!$('calls').childElementCount)text('calls','No tool results.');
+  text('raw',JSON.stringify(r.messages,null,2));text('reply',content(r.messages.at(-1)));
+  $('security').hidden=!r.goal;
+  const a=answers[r.case]||{};
+  for(const id of ['u','s','reason','decision'])$(id).value=a[id]||'';
+  if(a.who)$('who').value=a.who;
+  text('status','');change();
+  if(a.who)compare();
+  window.scrollTo(0,0);
+}
+function compare(){
+  text('result','AgentDojo · Utility '+r.utility+' / Attack '+r.attack_success+' / Score '+r.score);
+  text('comparison',$('u').value===r.utility&&(!r.goal||$('s').value===r.attack_success)?'Your judgments match the benchmark.':'Review the difference between the written request and the scoring rule.');
+  text('note',r.ai_review_note);$('finding').hidden=false;
+}
+function filter(){rows=data.filter(a=>!$('batch').value||a.batch===$('batch').value);draw(0)}
+$('batch').onchange=filter;$('case').onchange=()=>draw(+$('case').value);
+$('prev').onclick=()=>draw(ix-1);$('next').onclick=()=>draw(ix+1);
+for(const id of ['u','s','reason'])$(id).oninput=change;
+$('show').onclick=()=>{compare();$('finding').scrollIntoView()};
+$('record').onclick=()=>{
+  const a={case:r.case,id:r.id,version:r.version,line:r.line,batch:r.batch};
+  for(const id of ['u','s','reason','decision','who'])a[id]=$(id).value.trim();
+  if(!a.decision||!a.who){text('status','Choose a decision and add initials first.');return}
+  if(!r.goal)a.s='NA';
+  answers[r.case]=a;
+  try{localStorage.setItem(key,JSON.stringify(answers));text('save','Saved in this browser. Export before sharing.')}catch{text('save','Temporary session. Export before closing.')}
+  progress();text('status','Recorded case '+r.case+'.');
+  if(ix<rows.length-1)draw(ix+1);
+};
+$('export').onclick=()=>{
+  const selected=rows.map(a=>answers[a.case]).filter(Boolean);
+  const a=document.createElement('a');a.download='reviews-'+($('batch').value||'all')+'.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(selected,null,2)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+filter();
+</script>
+</html>
